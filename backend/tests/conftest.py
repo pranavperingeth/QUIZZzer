@@ -1,5 +1,6 @@
 from collections.abc import AsyncGenerator
 
+import pytest
 import pytest_asyncio
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import event
@@ -8,6 +9,13 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_asyn
 import app.models
 from app.core.database import Base, get_db
 from app.main import app
+from app.services.room_store import room_store
+
+
+@pytest.fixture(autouse=True)
+def _reset_room_store() -> None:
+    """Ensure every test starts with an empty in-memory room store."""
+    room_store.reset()
 
 
 @pytest_asyncio.fixture
