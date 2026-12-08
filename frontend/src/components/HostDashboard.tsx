@@ -9,6 +9,7 @@ import {
   updateQuestion,
   updateQuiz,
 } from "../api/quizzes";
+import { createRoom } from "../api/rooms";
 import type { Question, QuestionCreateInput, QuizDetail, QuizSummary } from "../types/quiz";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { QuestionForm } from "./QuestionForm";
@@ -17,7 +18,11 @@ type PendingDelete =
   | { kind: "quiz"; quiz: QuizDetail }
   | { kind: "question"; question: Question };
 
-export function HostDashboard() {
+interface HostDashboardProps {
+  onLaunchRoom: (session: { roomCode: string; hostToken: string; hostName: string }) => void;
+}
+
+export function HostDashboard({ onLaunchRoom }: HostDashboardProps) {
   const newQuizHeadingId = useId();
   const editQuizHeadingId = useId();
 
@@ -49,6 +54,7 @@ export function HostDashboard() {
 
   // Delete confirmation dialog state
   const [pendingDelete, setPendingDelete] = useState<PendingDelete | null>(null);
+  const [isLaunchingRoom, setIsLaunchingRoom] = useState(false);
 
   const syncMetadataInputs = useCallback((quiz: QuizDetail) => {
     setEditTitle(quiz.title);
@@ -208,6 +214,26 @@ export function HostDashboard() {
       }
     } catch (err) {
       setListError(err instanceof Error ? err.message : "Delete failed.");
+    }
+  }
+
+  async function handleLaunchRoom() {
+    if (!selectedQuiz || selectedQuiz.questions.length === 0) {
+      return;
+    }
+    setListError(null);
+    setIsLaunchingRoom(true);
+    try {
+      const room = await createRoom(selectedQuiz.id);
+      onLaunchRoom({
+        roomCode: room.room_code,
+        hostToken: room.host_token,
+        hostName: selectedQuiz.host_name,
+      });
+    } catch (err) {
+      setListError(err instanceof Error ? err.message : "Failed to launch live room.");
+    } finally {
+      setIsLaunchingRoom(false);
     }
   }
 
@@ -480,16 +506,26 @@ export function HostDashboard() {
                   <h2 id={editQuizHeadingId} className="text-lg font-semibold">
                     Quiz Settings
                   </h2>
-                  <div className="flex items-center gap-2">
-                    <span
-                      className="rounded-full border px-2.5 py-0.5 text-xs font-medium"
-                      style={{
-                        borderColor: "var(--surface-border)",
-                        color: "var(--text-muted)",
-                      }}
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => void handleLaunchRoom()}
+                      disabled={selectedQuiz.questions.length === 0 || isLaunchingRoom}
+                      title={
+                        selectedQuiz.questions.length === 0
+                          ? "Add at least one question before launching a room"
+                          : "Open a live quiz room"
+                      }
+                      className="cursor-pointer rounded-lg px-3.5 py-1.5 text-xs font-semibold text-white transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+                      style={{ backgroundColor: "var(--accent)" }}
                     >
-                      Live Room Launch: Milestone 3
-                    </span>
+                      {isLaunchingRoom ? "Launching..." : "Launch Room"}
+                    </button>
+                    {selectedQuiz.questions.length === 0 && (
+                      <span className="text-xs" style={{ color: "var(--text-muted)" }}>
+                        Add a question to launch
+                      </span>
+                    )}
                     <button
                       type="button"
                       onClick={() => setPendingDelete({ kind: "quiz", quiz: selectedQuiz })}

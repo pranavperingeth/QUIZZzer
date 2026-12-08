@@ -158,7 +158,17 @@ export function App() {
 
       <main className="mx-auto w-full max-w-6xl flex-1 px-6 py-10 space-y-8">
         {activePage === "host" ? (
-          <HostDashboard />
+          <HostDashboard
+            onLaunchRoom={({ roomCode, hostToken, hostName }) => {
+              setLobbySession({
+                roomCode,
+                nickname: hostName,
+                role: "host",
+                hostToken,
+              });
+              setActivePage("lobby");
+            }}
+          />
         ) : activePage === "join" ? (
           <JoinRoomForm
             onJoin={({ roomCode, nickname }) => {
