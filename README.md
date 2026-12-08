@@ -147,7 +147,7 @@ All timing checks and score calculations run strictly on the server using the se
 ### Phase 1 — MVP
 - [x] Project scaffolding, FastAPI + Vite setup, local Postgres & Redis containers
 - [x] Quiz & question CRUD API + Host Dashboard
-- [ ] WebSocket `ConnectionManager` & concurrent room lobby
+- [x] WebSocket `ConnectionManager` & concurrent room lobby
 - [ ] Game state machine & synchronized countdown timer
 - [ ] Server-side answer validation, deduplication & time-weighted scoring
 - [ ] Live leaderboard & end-of-game podium
