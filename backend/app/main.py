@@ -10,6 +10,7 @@ from app.api.rooms import router as rooms_router
 from app.core.config import get_settings
 from app.core.database import close_db
 from app.core.redis import close_redis
+from app.ws.rooms import router as rooms_ws_router
 
 
 @asynccontextmanager
@@ -41,6 +42,7 @@ def create_app() -> FastAPI:
     application.include_router(health_router)
     application.include_router(quizzes_router)
     application.include_router(rooms_router)
+    application.include_router(rooms_ws_router)
     return application
 
 
