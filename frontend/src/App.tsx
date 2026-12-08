@@ -1,8 +1,18 @@
 import { useCallback, useEffect, useState } from "react";
 import { fetchHealth, type HealthResponse } from "./api/health";
 import { HostDashboard } from "./components/HostDashboard";
+import { JoinRoomForm } from "./components/JoinRoomForm";
+import { RoomLobby } from "./components/RoomLobby";
+import type { RoomRole } from "./types/room";
 
-type ActivePage = "overview" | "host";
+type ActivePage = "overview" | "host" | "join" | "lobby";
+
+interface LobbySession {
+  roomCode: string;
+  nickname: string;
+  role: RoomRole;
+  hostToken?: string;
+}
 
 type LoadState =
   | { kind: "loading" }
@@ -35,6 +45,7 @@ function StatusPill({
 
 export function App() {
   const [activePage, setActivePage] = useState<ActivePage>("overview");
+  const [lobbySession, setLobbySession] = useState<LobbySession | null>(null);
   const [healthState, setHealthState] = useState<LoadState>({ kind: "loading" });
   const [isRefreshing, setIsRefreshing] = useState(false);
 
@@ -118,6 +129,19 @@ export function App() {
             >
               Host Dashboard
             </button>
+            <button
+              type="button"
+              onClick={() => setActivePage("join")}
+              aria-current={activePage === "join" ? "page" : undefined}
+              className="cursor-pointer rounded-lg border px-3.5 py-1.5 text-sm font-medium transition"
+              style={{
+                borderColor: activePage === "join" ? "var(--accent)" : "var(--surface-border)",
+                backgroundColor: activePage === "join" ? "var(--accent)" : "transparent",
+                color: activePage === "join" ? "#ffffff" : "var(--text-primary)",
+              }}
+            >
+              Join Room
+            </button>
           </nav>
 
           <span
@@ -127,7 +151,7 @@ export function App() {
               color: "var(--text-muted)",
             }}
           >
-            Milestone 2: Quiz Builder
+            Milestone 3: Live Lobby
           </span>
         </div>
       </header>
@@ -135,6 +159,25 @@ export function App() {
       <main className="mx-auto w-full max-w-6xl flex-1 px-6 py-10 space-y-8">
         {activePage === "host" ? (
           <HostDashboard />
+        ) : activePage === "join" ? (
+          <JoinRoomForm
+            onJoin={({ roomCode, nickname }) => {
+              setLobbySession({ roomCode, nickname, role: "player" });
+              setActivePage("lobby");
+            }}
+          />
+        ) : activePage === "lobby" && lobbySession ? (
+          <RoomLobby
+            roomCode={lobbySession.roomCode}
+            nickname={lobbySession.nickname}
+            role={lobbySession.role}
+            hostToken={lobbySession.hostToken}
+            onLeave={() => {
+              const previousRole = lobbySession.role;
+              setLobbySession(null);
+              setActivePage(previousRole === "host" ? "host" : "join");
+            }}
+          />
         ) : (
           <>
             <section className="space-y-3">
@@ -179,20 +222,32 @@ export function App() {
               </article>
 
               <article
-                className="rounded-2xl border p-6 shadow-xs"
+                className="flex flex-col justify-between rounded-2xl border p-6 shadow-xs"
                 style={{
                   backgroundColor: "var(--surface-card)",
                   borderColor: "var(--surface-border)",
                 }}
               >
-                <div className="flex items-center justify-between gap-2">
-                  <h2 className="text-lg font-semibold">Join a Room</h2>
-                  <StatusPill label="Coming in Milestone 3" tone="neutral" />
+                <div>
+                  <div className="flex items-center justify-between gap-2">
+                    <h2 className="text-lg font-semibold">Join a Room</h2>
+                    <StatusPill label="Ready" tone="ok" />
+                  </div>
+                  <p className="mt-2 text-sm leading-relaxed" style={{ color: "var(--text-muted)" }}>
+                    Enter a 6-character room code, connect via WebSockets, and watch the live
+                    lobby roster update as participants arrive.
+                  </p>
                 </div>
-                <p className="mt-2 text-sm leading-relaxed" style={{ color: "var(--text-muted)" }}>
-                  Enter a 6-character room code, connect via WebSockets, answer before the synced
-                  countdown hits zero, and climb the live leaderboard.
-                </p>
+                <div className="mt-5">
+                  <button
+                    type="button"
+                    onClick={() => setActivePage("join")}
+                    className="cursor-pointer rounded-xl px-4 py-2 text-sm font-semibold text-white transition hover:opacity-90"
+                    style={{ backgroundColor: "var(--accent)" }}
+                  >
+                    Join a Room
+                  </button>
+                </div>
               </article>
             </section>
 
@@ -317,7 +372,7 @@ export function App() {
           color: "var(--text-muted)",
         }}
       >
-        QUIZZzer — Milestone 2: Quiz &amp; Question CRUD + Host Dashboard
+        QUIZZzer — Milestone 3: WebSocket ConnectionManager &amp; Live Lobby
       </footer>
     </div>
   );
