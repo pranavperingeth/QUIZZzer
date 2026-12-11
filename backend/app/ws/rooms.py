@@ -1,19 +1,30 @@
 import asyncio
 import contextlib
 import secrets
+from typing import Any
 
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 from pydantic import ValidationError
 
 from app.schemas.ws import JoinRoomPayload, WsEnvelope, now_ms, server_message
+from app.services.game_engine import GameError, public_question_payload, results_payload
 from app.services.room_store import (
     NicknameTakenError,
     Participant,
+    Room,
     RoomFullError,
     RoomNotFoundError,
+    RoomStatus,
     room_store,
 )
 from app.ws.connection_manager import HOST_CONNECTION_ID, manager
+from app.ws.game_controller import handle_end_game, handle_next_question, handle_start_game
+
+HOST_COMMANDS = {
+    "START_GAME": handle_start_game,
+    "NEXT_QUESTION": handle_next_question,
+    "END_GAME": handle_end_game,
+}
 
 router = APIRouter()
 JOIN_TIMEOUT_SECONDS = 10
@@ -24,6 +35,25 @@ async def _reject(websocket: WebSocket, error_code: str, message: str, close_cod
     with contextlib.suppress(Exception):
         await websocket.send_json(server_message("ERROR", {"code": error_code, "message": message}))
         await websocket.close(code=close_code)
+
+
+def build_state_sync(room: Room, you: dict[str, Any]) -> dict[str, Any]:
+    """Build a full ROOM_STATE_SYNC payload reflecting current room & question phase."""
+    server_now = now_ms()
+    show_question = room.status in (RoomStatus.QUESTION_ACTIVE, RoomStatus.QUESTION_RESULTS)
+    return {
+        "room_code": room.code,
+        "quiz_title": room.quiz_title,
+        "status": room.status,
+        "host_connected": room.host_connected,
+        "you": you,
+        "players": [p.to_public() for p in room.players.values()],
+        "question_index": room.current_question_index,
+        "total_questions": len(room.questions),
+        "current_question": public_question_payload(room, server_now) if show_question else None,
+        "last_results": results_payload(room) if room.status == RoomStatus.QUESTION_RESULTS else None,
+        "server_now": server_now,
+    }
 
 
 @router.websocket("/ws/rooms/{room_code}")
@@ -83,6 +113,14 @@ async def room_websocket(websocket: WebSocket, room_code: str) -> None:
             "role": "host",
         }
     else:
+        if room.status != RoomStatus.LOBBY:
+            await _reject(
+                websocket,
+                "GAME_ALREADY_STARTED",
+                "This game has already started.",
+                4009,
+            )
+            return
         try:
             participant = await room_store.add_player(code, join_payload.nickname)
         except NicknameTakenError as exc:
@@ -112,18 +150,7 @@ async def room_websocket(websocket: WebSocket, room_code: str) -> None:
         await manager.send_to(
             code,
             connection_id,
-            server_message(
-                "ROOM_STATE_SYNC",
-                {
-                    "room_code": current_room.code,
-                    "quiz_title": current_room.quiz_title,
-                    "status": current_room.status,
-                    "host_connected": current_room.host_connected,
-                    "you": you,
-                    "players": [p.to_public() for p in current_room.players.values()],
-                    "server_now": now_ms(),
-                },
-            ),
+            server_message("ROOM_STATE_SYNC", build_state_sync(current_room, you)),
         )
 
         if join_payload.role == "host":
@@ -181,6 +208,25 @@ async def room_websocket(websocket: WebSocket, room_code: str) -> None:
                         {"code": "ALREADY_JOINED", "message": "Already joined this room."},
                     ),
                 )
+            elif envelope.type in HOST_COMMANDS:
+                if join_payload.role != "host":
+                    await manager.send_to(
+                        code,
+                        connection_id,
+                        server_message(
+                            "ERROR",
+                            {"code": "NOT_HOST", "message": "Only the host can control the game."},
+                        ),
+                    )
+                    continue
+                try:
+                    await HOST_COMMANDS[envelope.type](code)
+                except GameError as exc:
+                    await manager.send_to(
+                        code,
+                        connection_id,
+                        server_message("ERROR", {"code": exc.code, "message": exc.message}),
+                    )
             else:
                 await manager.send_to(
                     code,
