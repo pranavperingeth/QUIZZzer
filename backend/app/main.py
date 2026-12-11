@@ -10,13 +10,15 @@ from app.api.rooms import router as rooms_router
 from app.core.config import get_settings
 from app.core.database import close_db
 from app.core.redis import close_redis
+from app.ws.question_timers import question_timers
 from app.ws.rooms import router as rooms_ws_router
 
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
-    """Manage startup and graceful shutdown of database and Redis pools."""
+    """Manage startup and graceful shutdown of timers, database, and Redis pools."""
     yield
+    question_timers.cancel_all()
     await close_redis()
     await close_db()
 
