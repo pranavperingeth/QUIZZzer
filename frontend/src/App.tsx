@@ -151,7 +151,7 @@ export function App() {
               color: "var(--text-muted)",
             }}
           >
-            Milestone 3: Live Lobby
+            Milestone 4: Live Game Flow
           </span>
         </div>
       </header>
@@ -382,7 +382,7 @@ export function App() {
           color: "var(--text-muted)",
         }}
       >
-        QUIZZzer — Milestone 3: WebSocket ConnectionManager &amp; Live Lobby
+        QUIZZzer — Milestone 4: Game State Machine &amp; Synchronized Countdown
       </footer>
     </div>
   );

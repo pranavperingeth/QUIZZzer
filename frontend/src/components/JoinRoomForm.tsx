@@ -35,7 +35,11 @@ export function JoinRoomForm({ onJoin }: JoinRoomFormProps) {
 
     setIsChecking(true);
     try {
-      await getRoom(normalizedCode);
+      const room = await getRoom(normalizedCode);
+      if (room.status !== "lobby") {
+        setErrorMessage("This game has already started.");
+        return;
+      }
       onJoin({ roomCode: normalizedCode, nickname: trimmedNickname });
     } catch (err) {
       if (err instanceof ApiError && err.status === 404) {
