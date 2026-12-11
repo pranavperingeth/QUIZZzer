@@ -148,7 +148,7 @@ All timing checks and score calculations run strictly on the server using the se
 - [x] Project scaffolding, FastAPI + Vite setup, local Postgres & Redis containers
 - [x] Quiz & question CRUD API + Host Dashboard
 - [x] WebSocket `ConnectionManager` & concurrent room lobby
-- [ ] Game state machine & synchronized countdown timer
+- [x] Game state machine & synchronized countdown timer
 - [ ] Server-side answer validation, deduplication & time-weighted scoring
 - [ ] Live leaderboard & end-of-game podium
 - [ ] Heartbeats, disconnect handling & token-based reconnection
