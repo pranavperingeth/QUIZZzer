@@ -7,6 +7,7 @@ from app.services.room_store import (
     NicknameTakenError,
     RoomFullError,
     RoomNotFoundError,
+    RoomStatus,
 )
 
 
@@ -18,7 +19,8 @@ async def test_create_and_get_room_case_insensitive() -> None:
 
     assert len(room.code) == 6
     assert room.quiz_title == "Networking Basics"
-    assert room.status == "lobby"
+    assert room.status == RoomStatus.LOBBY
+    assert room.current_question_index == -1
     assert room.host_token
 
     fetched = await store.get_room(room.code.lower())

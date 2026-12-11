@@ -8,7 +8,7 @@ from sqlalchemy.orm import selectinload
 from app.core.database import get_db
 from app.models.quiz import Quiz
 from app.schemas.room import RoomCreate, RoomCreated, RoomInfo
-from app.services.room_store import RoomStore, get_room_store
+from app.services.room_store import RoomQuestion, RoomStore, get_room_store
 
 router = APIRouter(prefix="/api/rooms", tags=["rooms"])
 DbSession = Annotated[AsyncSession, Depends(get_db)]
@@ -29,7 +29,26 @@ async def create_room(payload: RoomCreate, db: DbSession, store: StoreDep) -> Ro
             detail="Add at least one question before launching a room.",
         )
 
-    room = await store.create_room(quiz_id=quiz.id, quiz_title=quiz.title)
+    ordered_questions = sorted(quiz.questions, key=lambda q: q.order_index)
+    question_snapshots = [
+        RoomQuestion(
+            id=str(q.id),
+            prompt=q.prompt,
+            question_type=q.question_type,
+            image_url=q.image_url,
+            options=[dict(opt) for opt in q.options],
+            correct_option_ids=list(q.correct_option_ids),
+            time_limit_seconds=q.time_limit_seconds,
+            base_points=q.base_points,
+        )
+        for q in ordered_questions
+    ]
+
+    room = await store.create_room(
+        quiz_id=quiz.id,
+        quiz_title=quiz.title,
+        questions=question_snapshots,
+    )
     return RoomCreated(
         room_code=room.code,
         host_token=room.host_token,

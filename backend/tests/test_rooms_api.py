@@ -4,6 +4,8 @@ import uuid
 import pytest
 from httpx import AsyncClient
 
+from app.services.room_store import room_store
+
 ROOM_CODE_PATTERN = re.compile(r"^[A-HJ-NP-Z2-9]{6}$")
 
 
@@ -44,6 +46,12 @@ async def test_create_and_lookup_room(client: AsyncClient) -> None:
     assert info["player_count"] == 0
     assert info["host_connected"] is False
     assert "host_token" not in info
+
+    stored_room = await room_store.get_room(created["room_code"])
+    assert stored_room is not None
+    assert len(stored_room.questions) == 1
+    assert stored_room.questions[0].prompt == "What is H2O?"
+    assert stored_room.questions[0].correct_option_ids == [0]
 
 
 @pytest.mark.asyncio
